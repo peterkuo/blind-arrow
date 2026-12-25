@@ -1,0 +1,27 @@
+'use strict';
+
+// Keep the blank file for this page even if a newer worker takes over mid-session.
+const offlineLink = document.getElementById('offline');
+if (offlineLink?.href && 'caches' in window && navigator.serviceWorker && URL.createObjectURL) {
+  navigator.serviceWorker.ready.then(async ({ scope }) => {
+    const assetTag = document.documentElement?.dataset?.assets;
+    const name = assetTag === 'installed' ? 'manual' : assetTag === 'browser' ? 'browser' : (installedMode ? 'manual' : 'browser');
+    const response = await caches.match(offlineLink.href, {
+      cacheName: 'webapp:' + scope + ':' + name, ignoreSearch: true
+    });
+    if (!response?.ok) return;
+    const file = await response.blob();
+    if ((await file.text()).includes("const RELEASE = '" + RELEASE + "';")) {
+      offlineLink.href = URL.createObjectURL(file);
+    }
+  }).catch(() => { /* Direct download link still works. */ });
+}
+
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.altKey || event.shiftKey ||
+      event.ctrlKey === event.metaKey || event.key.toLowerCase() !== 's') return;
+  const link = document.getElementById('offline');
+  if (!link || !event.cancelable) return;
+  event.preventDefault();
+  if (!event.repeat) link.click();
+});

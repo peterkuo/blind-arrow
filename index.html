@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en" data-theme="slate">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#0F1419">
+  <meta name="description" content="Blind Arrow — Set your phone flat at the center of the table, swipe blindly from the hub to point, release to vanish, then reveal clustered arrows and mirror shield ricochets. 100% offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Blind Arrow">
+  <meta property="og:description" content="Offline table-top compass game for anonymous group pointing with synchronized arrow reveal and mirror shield ricochets.">
+  <title>Blind Arrow</title>
+  <!-- web:head -->
+  <meta property="og:url" content="https://peterkuo.github.io/blind-arrow/">
+  <meta property="og:image" content="https://peterkuo.github.io/blind-arrow/icons/app-512.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="canonical" href="https://peterkuo.github.io/blind-arrow/">
+  <link rel="sitemap" type="application/xml" href="https://peterkuo.github.io/blind-arrow/sitemap.xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./prompts-data.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="appTitle">Blind Arrow</h1>
+        <small class="release" dir="ltr"><span id="version">v001</span><span class="beta-tag"> · Beta</span> by TaiOne</small>
+      </div>
+      <div class="topbar-actions">
+        <button id="shareBtn" class="ghost-btn" type="button" aria-label="Share" data-label="share">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path>
+            <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path>
+          </svg>
+          <span class="btn-text" data-text="share">Share</span>
+        </button>
+        <button id="help" class="icon-btn" type="button" aria-label="Help" data-label="help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- Prompt Header -->
+      <section class="prompt-panel" aria-live="polite">
+        <div class="prompt-meta">
+          <div class="meta-pills">
+            <button id="openDeckBtn" class="pill-btn" type="button" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <path d="M3 10h18"></path>
+              </svg>
+              <span id="deckNameLabel">Table Gossip</span>
+            </button>
+            <div class="seat-stepper" role="group" aria-label="Table size">
+              <button id="seatsMinus" class="step-btn" type="button" aria-label="Decrease seats">−</button>
+              <button id="seatsValueBtn" class="step-value" type="button" aria-haspopup="dialog"><span id="seatsCount">5</span><span id="seatsUnit">p</span></button>
+              <button id="seatsPlus" class="step-btn" type="button" aria-label="Increase seats">+</button>
+            </div>
+          </div>
+          <div class="round-counter" dir="ltr">
+            <span id="roundLabel">#01</span>
+          </div>
+        </div>
+
+        <div class="prompt-row">
+          <p class="prompt-text" id="promptText">Who takes over five minutes to pick a single dish?</p>
+          <button id="skipPromptBtn" class="icon-btn skip-btn" type="button" aria-label="Skip prompt">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Precision Compass Instrument -->
+      <section class="compass-stage" aria-label="Compass dial">
+        <div class="compass-frame" id="compassFrame">
+          <svg id="compassSvg" class="compass-svg" viewBox="-12 -12 424 424" role="application" aria-label="Anonymous blind swipe compass">
+            <defs>
+              <marker id="arrowHeadMain" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 z" fill="currentColor"></path>
+              </marker>
+              <marker id="arrowHeadHot" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 z" fill="var(--accent-hot)"></path>
+              </marker>
+              <marker id="arrowHeadBrass" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5 L 2.8 5 z" fill="var(--accent-brass)"></path>
+              </marker>
+            </defs>
+
+            <!-- Outer instrument bezel -->
+            <circle class="dial-plate" cx="200" cy="200" r="184"></circle>
+            <circle class="dial-ring-outer" cx="200" cy="200" r="176"></circle>
+            <circle class="dial-ring-mid" cx="200" cy="200" r="144"></circle>
+            <circle class="dial-ring-inner" cx="200" cy="200" r="78"></circle>
+
+            <!-- Crosshair hairline axes -->
+            <line class="dial-axis" x1="200" y1="36" x2="200" y2="364"></line>
+            <line class="dial-axis" x1="36" y1="200" x2="364" y2="200"></line>
+
+            <!-- Generated degree ticks and seat reference pips -->
+            <g id="dialTicks"></g>
+            <g id="dialSeatPips"></g>
+
+            <!-- Cardinal clock labels (helpful flat on table) -->
+            <g class="dial-cardinals">
+              <text id="lblN" x="200" y="3" text-anchor="middle" dominant-baseline="central">12h</text>
+              <text id="lblE" x="398" y="200" text-anchor="middle" dominant-baseline="central">3h</text>
+              <text id="lblS" x="200" y="397" text-anchor="middle" dominant-baseline="central">6h</text>
+              <text id="lblW" x="2" y="200" text-anchor="middle" dominant-baseline="central">9h</text>
+            </g>
+
+            <!-- Highlighted winning/ricochet sector wedge -->
+            <g id="sectorLayer"></g>
+
+            <!-- Revealed vector arrows -->
+            <g id="arrowsLayer"></g>
+
+            <!-- Mirror shield arc (rendered during ricochet) -->
+            <g id="shieldLayer"></g>
+
+            <!-- Optional faint drag feedback (never exposes arrow direction by default) -->
+            <circle id="dragRing" class="drag-ring" cx="200" cy="200" r="46" opacity="0"></circle>
+            <path id="dragArc" class="drag-arc" d="" opacity="0"></path>
+
+            <!-- Center mechanical hub -->
+            <g class="hub-group" id="hubGroup">
+              <circle class="hub-pulse" id="hubPulse" cx="200" cy="200" r="42"></circle>
+              <circle class="hub-core" cx="200" cy="200" r="36"></circle>
+              <circle class="hub-bezel" cx="200" cy="200" r="30"></circle>
+              <text id="hubCount" class="hub-count" x="200" y="196" text-anchor="middle" dominant-baseline="central">0/5</text>
+              <text id="hubSub" class="hub-sub" x="200" y="215" text-anchor="middle" dominant-baseline="central">IN</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Inline status / reveal readout (reserved fixed height to prevent layout shift) -->
+        <div class="status-slot" id="statusSlot" aria-live="polite">
+          <div id="swipeStatus" class="swipe-status">
+            <span id="compassHint">Swipe from center toward someone</span>
+          </div>
+          <div id="revealBanner" class="reveal-banner" hidden>
+            <div class="reveal-headline">
+              <span id="revealBadge" class="reveal-badge">Top Target</span>
+              <span id="revealMetric" class="reveal-metric" dir="ltr">0° · 0/0</span>
+            </div>
+            <p id="revealDetail" class="reveal-detail"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Action Dock -->
+      <section class="action-dock">
+        <div class="dock-primary-row">
+          <button id="revealBtn" class="primary-btn" type="button" disabled>
+            <span id="revealBtnText">Reveal</span>
+            <span id="revealBtnCount" class="btn-count" dir="ltr">0/5</span>
+          </button>
+          <button id="nextRoundBtn" class="primary-btn" type="button" hidden>
+            <span id="nextRoundText">Next prompt</span>
+          </button>
+        </div>
+
+        <div class="dock-secondary-row">
+          <button id="undoBtn" class="secondary-btn" type="button" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 14 4 9l5-5"></path>
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"></path>
+            </svg>
+            <span id="undoBtnText">Undo last</span>
+          </button>
+          <button id="clearRoundBtn" class="secondary-btn" type="button" hidden>
+            <span id="clearRoundText">Clear</span>
+          </button>
+          <button id="replayBtn" class="secondary-btn" type="button" hidden>
+            <span id="replayBtnText">Replay prompt</span>
+          </button>
+          <button id="shareResultBtn" class="secondary-btn" type="button" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path>
+              <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path>
+            </svg>
+            <span id="shareResultText">Share result</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Deck & Table Size Dialog -->
+  <dialog id="deckDialog" class="sheet-dialog" aria-labelledby="deckDialogTitle">
+    <form method="dialog" class="dialog-head">
+      <h2 id="deckDialogTitle">Decks &amp; Table Size</h2>
+      <button id="closeDeckBtn" class="icon-btn" type="submit" aria-label="Close" data-label="close">×</button>
+    </form>
+    <div class="dialog-body">
+      <div class="field-group">
+        <span class="field-label" id="playersFieldLabel">Players at table (3–10)</span>
+        <div class="seat-grid" id="seatGrid" role="group" aria-label="Select player count"></div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label" id="deckFieldLabel">Prompt deck</span>
+        <div class="deck-grid" id="deckGrid" role="group" aria-label="Select deck"></div>
+      </div>
+
+      <div class="field-group">
+        <div class="label-row">
+          <label class="field-label" for="customPromptsInput" id="customFieldLabel">Custom prompts (one per line, local only)</label>
+          <span class="muted-count" id="customSavedCount">0 custom prompts saved</span>
+        </div>
+        <textarea id="customPromptsInput" rows="5" spellcheck="false" placeholder="Who leaves group chats on read?&#10;Who dressed sharpest tonight?"></textarea>
+      </div>
+
+      <div class="dialog-actions">
+        <button id="applyDeckBtn" class="primary-btn full-btn" type="button">Apply &amp; play</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Help & Preferences Dialog (?) -->
+  <dialog id="helpDialog" class="sheet-dialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" type="submit" aria-label="Close" data-label="close">×</button>
+    </form>
+
+    <div class="dialog-body">
+      <section class="help-section">
+        <h3 id="helpGuideTitle">Quick Start</h3>
+        <ul class="guide-list" id="helpStepsList"></ul>
+        <p class="shortcut-note" id="helpShortcuts"></p>
+      </section>
+
+      <section class="help-section prefs-section">
+        <h3 id="prefsTitle">Preferences</h3>
+        <div class="pref-row">
+          <label for="prefShield" id="prefShieldLabel">Mirror Shield</label>
+          <select id="prefShield">
+            <option value="0">Off</option>
+            <option value="15">15%</option>
+            <option value="30">30%</option>
+            <option value="50">50%</option>
+            <option value="100">100%</option>
+          </select>
+        </div>
+        <div class="pref-row">
+          <label for="prefTheme" id="prefThemeLabel">Instrument theme</label>
+          <select id="prefTheme">
+            <option value="slate">Chart Slate</option>
+            <option value="light">Daylight Paper</option>
+          </select>
+        </div>
+        <div class="pref-row">
+          <label for="prefSound" id="prefSoundLabel">Mechanical sound</label>
+          <div class="pref-inline">
+            <select id="prefSound">
+              <option value="on">On</option>
+              <option value="off">Muted</option>
+            </select>
+            <button id="testSoundBtn" class="mini-btn" type="button">Test</button>
+          </div>
+        </div>
+        <div class="pref-row">
+          <label for="prefHaptics" id="prefHapticsLabel">Swipe haptics</label>
+          <select id="prefHaptics">
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="pref-row">
+          <label for="prefGuideLine" id="prefGuideLineLabel">Subtle drag cue</label>
+          <select id="prefGuideLine">
+            <option value="off">Hidden</option>
+            <option value="on">Faint inner arc</option>
+          </select>
+        </div>
+        <div class="pref-row">
+          <label for="language" data-text="language">Language</label>
+          <select id="language" aria-label="Language"></select>
+        </div>
+      </section>
+
+      <!-- web:install -->
+      <section class="help-section system-section">
+        <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+        <p data-text="browserUpdates"></p>
+        <span id="updateStatus" role="status"></span>
+        <a id="offline" class="download-link" href="./offline.html" download="blind-arrow.html">
+          <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+        </a>
+        <p data-text="downloadHelp"></p>
+        <details id="versions">
+          <summary data-text="pastTitle">Version history</summary>
+          <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+          <p data-text="pastHint"></p>
+          <p id="versionNotice" role="status" hidden></p>
+          <ul id="pastVersions"></ul>
+          <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+        </details>
+        <h3>iPhone / iPad</h3>
+        <p data-text="installApple"></p>
+        <h3>Android</h3>
+        <p data-text="installAndroid"></p>
+      </section>
+      <!-- /web:install -->
+
+      <footer class="dialog-footer">
+        <p data-text="author"></p>
+        <div class="footer-links">
+          <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+          <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" aria-label="More apps by TaiOne (opens in a new tab)">More apps by TaiOne ↗</a>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="shareFallbackBar" class="floating-bar" role="region" aria-label="Share link" hidden>
+    <label for="shareFallbackInput" data-text="shareManual">Copy this link to share:</label>
+    <div class="floating-row">
+      <input id="shareFallbackInput" type="text" readonly dir="ltr">
+      <button id="shareFallbackClose" class="mini-btn" type="button" data-text="close">Close</button>
+    </div>
+  </div>
+
+  <div id="errorBoundary" class="floating-bar error-banner" role="alert" hidden>
+    <p id="errorBoundaryText">Something went wrong updating the screen. Reload or reset preferences to recover.</p>
+    <div class="floating-row">
+      <button id="errorReloadBtn" class="mini-btn" type="button">Reload</button>
+      <button id="errorResetBtn" class="danger-btn" type="button">Reset preferences</button>
+      <button id="errorDismissBtn" class="icon-btn" type="button" aria-label="Close">×</button>
+    </div>
+  </div>
+</body>
+</html>

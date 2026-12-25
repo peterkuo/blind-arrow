@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://peterkuo.github.io/blind-arrow/sitemap.xml
