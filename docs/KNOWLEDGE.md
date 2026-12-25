@@ -17,4 +17,6 @@
 - 音訊採純 WebAudio 合成（棘輪點擊、箭簇離弦、金屬反彈），無外部音檔，並於 `visibilitychange` / `pagehide` 主動 `suspend()` 回收資源。
 
 ## 📥 近期收件區
-- （2026-12-25）完成 `v001 · Beta` 初始實作，待驗收、本機提交及 `gh-throttle` 冷卻後建倉發布。
+- （2026-12-25）完成 `v001 · Beta` 上線：`https://github.com/peterkuo/blind-arrow`（部署提交 `d0d940f5d47c71bcb10888bfe1f9a0e323cff0de`）、GitHub Pages `https://peterkuo.github.io/blind-arrow/`（API `status: built`，本機直連 `github.io` 逾時待外網或瀏覽器抽驗）、公開目錄佇列 `id=27` 已投遞（`pending`）。
+- （2026-12-25）踩坑：本機 GitHub OAuth token 未含 `workflow` scope，推 `.github/workflows/verify.yml` 會被拒；CI 設定範本改存 `docs/ci-verify.yml.example`。
+- （2026-12-25）踩坑：SVG `viewBox="-12 -12 424 424"` 讓 `12時/3時/6時/9時` 零壓線，並需同步修正 `clientToSvg` 座標偏移與把 `N 箭` 徽章放於扇區外緣（`r=155`、箭尖 `r=136`）以避免重疊。
