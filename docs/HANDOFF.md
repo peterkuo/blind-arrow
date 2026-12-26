@@ -7,7 +7,7 @@
 
 ## 使用者已確認的偏好、專案例外及原因
 - 本次為最高授權一條龍自動開發、驗收、本機 Git、GitHub 建倉／Pages 發布、投遞公開目錄佇列、收尾並封存。
-- 版號採 `v001 · Beta`（依 `publishing.md` Beta 期規則：完整 `zh-TW` / `en` 介面＋88 題雙語題庫＋18 語系系統殼與 18 語系公開目錄名稱）。
+- 版號採 `v002 · Beta`（依 `publishing.md` Beta 期規則：完整 `zh-TW` / `en` 介面＋88 題雙語題庫＋18 語系系統殼與 18 語系公開目錄名稱）。
 - 預設主題採深海航圖 `slate`（降低餐桌昏暗燈光眩光），「？」設定中可切日光紙感 `light`。
 
 ## 檔案分工、資料保存、版本與快取機制
@@ -43,19 +43,18 @@
 
 ## 如何查核線上版本與本機待發布內容
 - `git rev-parse HEAD` 與 `git ls-remote origin refs/heads/main`
-- `https://peterkuo.github.io/blind-arrow/version.js` 應回傳 `const RELEASE = 'v001';`
+- `https://peterkuo.github.io/blind-arrow/version.js` 應回傳 `const RELEASE = 'v002';`
 
 ## 統計、搜尋驗證及索引狀態
 - GoatCounter：`https://taione.goatcounter.com/count`，僅限正式站 `https://peterkuo.github.io/blind-arrow/` 連線時送出固定路徑 `/blind-arrow/`。
 - `robots.txt`、`sitemap.xml` 已備妥；尚未提交 Google Search Console。
 
 ## 已測項目與結果、實機待測項目
-- `node --test tools/verify.mjs`：17/17 PASS（18 語系殼、Beta 頁首、88 題無重複、離線單檔、`sw.js`、`preview.mjs`、GoatCounter、R037、`history.mjs` 隔離、R2 基線）
-- `stability-lint.mjs blind-arrow --strict`：PASS（0 error, 0 warn）
-- `stability-smoke.mjs blind-arrow`：PASS（5/5 gates：clean-load / corrupt-storage / viewports-overflow / offline-mode / rapid-clicks）
-- 深度 CDP 互動檢查：12/12 PASS（手機 `390x844` 與桌機 `1280x800` 零溢位、短滑防誤觸取消、3 次盲滑離屏即隱形、撤銷上一刀、100% 鏡像反彈盾觸發、自訂貼題、`ar` RTL、`de` 長字、`file://offline.html`、0 console error / 0 pageerror）
-- 視覺截圖確認：已完成（深海航圖精密羅盤、外圈 `12時/3時/6時/9時` 零壓線、扇區 `3 箭` 標章零重疊）
-- Pages 連線狀態：GitHub API 確認 `status: built`（`d0d940f5d47c71bcb10888bfe1f9a0e323cff0de`）；本機當下對 `peterkuo.github.io` 連線（IPv4/IPv6 curl）發生逾時（與同機其他 App 相同網路現象），未完成本機端到端 HTTP 內容回讀。
+- **2026-12-26（`v002 · Beta` 依 `docs/REVIEW.md` 修繕 Top 3 與關鍵 Bug）**：
+  - 觸控與防誤觸（R099 / R100）：`.pill-btn`、`.seat-stepper`/`.step-btn`、`.mini-btn`、`.danger-btn` 與設定頁 `<select>` 全數拉足 `44×44px`；移除緊貼 `#revealBtn` 下方的無確認 `#clearRoundBtn` 並於 0 刀時隱藏 `.dock-secondary-row` 消除幽靈留白；輪中點擊 `#skipPromptBtn` 改為 3 秒二次點擊確認；滑滿 `state.players` 鎖定圓心不再出現 `6/5`、調降人數低於已滑刀數時阻擋提示避免 `4/3`；圓心外起滑閃爍圓心並提示「請從圓心內朝座位方向滑出」；`#toast` 升級為原生 `popover="manual"`（R098 Top Layer Toast）。
+  - 鐘面讀數與精簡介面：新增 `toClockLabel(deg)`，將 `#revealBanner` 與 `#shareResultBtn` 主讀數改為「幾點鐘方向」（括號保留度數點綴），並將頂部常駐 `#shareBtn` 收進「？」頂端。
+  - 真・物理反彈、兩區滑動聚類與自訂題庫防呆：`drawArrows` 反彈階段保留中立箭矢不動、僅將中盾熱區箭矢從盾面折返射向對向 `180°`，並補齊並列扇區 `N 箭` 徽章；`clusterArrows` 改為排序角度兩區滑動窗口掃描捕捉 `0°/35°` 跨界共識且不誤吃不重疊並列群組；`#customPromptsInput` 輸入非空自動選中 `custom` 分類，並區分換題庫與僅改人數的 Toast 文案。
+  - 驗證結果：`node tools/offline.mjs` 重建離線單檔、`node --test tools/verify.mjs` 17/17 PASS、`stability-lint.mjs blind-arrow --strict` 0 error / 0 warn、`stability-smoke.mjs blind-arrow` 5/5 gates PASS。
 - 實機待測：iPhone Safari / Android Chrome 平放餐桌單手盲滑手感、震動回饋與加入主畫面安裝流程。
 
 ## 已知限制與下一步

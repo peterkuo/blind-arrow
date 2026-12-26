@@ -34,17 +34,9 @@
     <header class="topbar">
       <div class="brand">
         <h1 id="appTitle">Blind Arrow</h1>
-        <small class="release" dir="ltr"><span id="version">v001</span><span class="beta-tag"> · Beta</span> by TaiOne</small>
+        <small class="release" dir="ltr"><span id="version">v002</span><span class="beta-tag"> · Beta</span> by TaiOne</small>
       </div>
       <div class="topbar-actions">
-        <button id="shareBtn" class="ghost-btn" type="button" aria-label="Share" data-label="share">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v12"></path>
-            <path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path>
-            <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path>
-          </svg>
-          <span class="btn-text" data-text="share">Share</span>
-        </button>
         <button id="help" class="icon-btn" type="button" aria-label="Help" data-label="help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -174,16 +166,13 @@
           </button>
         </div>
 
-        <div class="dock-secondary-row">
+        <div id="dockSecondaryRow" class="dock-secondary-row" hidden>
           <button id="undoBtn" class="secondary-btn" type="button" hidden>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M9 14 4 9l5-5"></path>
               <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"></path>
             </svg>
             <span id="undoBtnText">Undo last</span>
-          </button>
-          <button id="clearRoundBtn" class="secondary-btn" type="button" hidden>
-            <span id="clearRoundText">Clear</span>
           </button>
           <button id="replayBtn" class="secondary-btn" type="button" hidden>
             <span id="replayBtnText">Replay prompt</span>
@@ -240,6 +229,17 @@
     </form>
 
     <div class="dialog-body">
+      <div class="help-top-actions">
+        <button id="shareBtn" class="secondary-btn full-btn" type="button" aria-label="Share" data-label="share">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7.5 7.5 4.5-4.5 4.5 4.5"></path>
+            <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+      </div>
+
       <section class="help-section">
         <h3 id="helpGuideTitle">Quick Start</h3>
         <ul class="guide-list" id="helpStepsList"></ul>
@@ -329,7 +329,7 @@
     </div>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <div id="shareFallbackBar" class="floating-bar" role="region" aria-label="Share link" hidden>
     <label for="shareFallbackInput" data-text="shareManual">Copy this link to share:</label>

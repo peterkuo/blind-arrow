@@ -81,7 +81,7 @@ async function runBrowserSmoke() {
       await page.goto(url, { waitUntil: 'networkidle' });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (overflow) failures.push(`[${vp.name}] horizontal overflow detected`);
-      const visible = await page.evaluate(() => ['compassSvg', 'revealBtn', 'shareBtn', 'help', 'version'].every(id => {
+      const visible = await page.evaluate(() => ['compassSvg', 'revealBtn', 'help', 'version'].every(id => {
         const r = document.getElementById(id)?.getBoundingClientRect();
         return r && r.width > 0 && r.height > 0;
       }));

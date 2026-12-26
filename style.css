@@ -184,13 +184,15 @@ button {
 }
 
 .mini-btn {
-  min-height: 38px;
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
   padding: 0 12px;
   font-size: 0.85rem;
 }
 
 .danger-btn {
-  min-height: 38px;
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
   padding: 0 12px;
   font-size: 0.85rem;
   border-color: var(--accent-hot);
@@ -234,9 +236,9 @@ button {
 }
 
 .pill-btn {
-  min-height: 36px;
-  padding: 0 10px;
-  font-size: 0.82rem;
+  min-height: var(--tap-min);
+  padding: 0 14px;
+  font-size: 0.86rem;
   font-weight: 600;
   border-radius: 999px;
   background: var(--surface-elev);
@@ -249,15 +251,16 @@ button {
   border-radius: 999px;
   background: var(--surface-elev);
   overflow: hidden;
-  height: 36px;
+  min-height: var(--tap-min);
 }
 
 .step-btn {
-  width: 34px;
-  height: 100%;
+  width: var(--tap-min);
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
   border: 0;
   background: transparent;
-  font-size: 1rem;
+  font-size: 1.08rem;
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -272,10 +275,11 @@ button {
   border: 0;
   border-inline: 1px solid var(--line);
   background: transparent;
-  height: 100%;
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
   padding: 0 10px;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -312,6 +316,12 @@ button {
 .skip-btn {
   flex-shrink: 0;
   border-radius: 50%;
+}
+
+.skip-btn.is-confirm {
+  border-color: var(--accent-hot);
+  background: var(--accent-hot-soft);
+  color: var(--danger);
 }
 
 /* Compass Instrument */
@@ -575,6 +585,16 @@ button {
   animation: arrowShoot 400ms cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
 }
 
+@keyframes arrowRicochet {
+  from { stroke-dashoffset: 300; opacity: 0.45; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.arrow-ricochet {
+  stroke-dasharray: 300;
+  animation: arrowRicochet 460ms cubic-bezier(0.16, 0.88, 0.24, 1) forwards;
+}
+
 @keyframes shieldPop {
   from { opacity: 0; transform: scale(0.92); }
   to { opacity: 1; transform: scale(1); }
@@ -726,7 +746,6 @@ button {
   justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
-  min-height: 44px;
 }
 
 .secondary-btn {
@@ -734,6 +753,14 @@ button {
   font-weight: 600;
   padding: 0 14px;
   background: var(--surface);
+}
+
+.secondary-btn.full-btn {
+  width: 100%;
+}
+
+.help-top-actions {
+  display: flex;
 }
 
 /* Dialogs */
@@ -898,7 +925,7 @@ textarea {
 }
 
 .pref-row select {
-  min-height: 40px;
+  min-height: var(--tap-min);
   max-width: 58%;
 }
 
@@ -1021,11 +1048,12 @@ textarea {
   text-underline-offset: 2px;
 }
 
-/* Toast & Floating Bars */
+/* Toast & Floating Bars (R098 Top Layer popover support) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  inset: auto auto max(22px, env(safe-area-inset-bottom, 0px)) 50%;
+  margin: 0;
+  border: 0;
   transform: translate(-50%, 10px);
   background: var(--ink);
   color: var(--bg);
@@ -1039,9 +1067,15 @@ textarea {
   z-index: 40;
   max-width: 90vw;
   text-align: center;
+  overflow: visible;
 }
 
-.toast.is-visible {
+.toast::backdrop {
+  background: transparent;
+}
+
+.toast.is-visible,
+.toast:popover-open.is-visible {
   opacity: 1;
   transform: translate(-50%, 0);
 }

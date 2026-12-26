@@ -1,6 +1,6 @@
 # Blind Arrow
 
-Live app: **https://peterkuo.github.io/blind-arrow/** (`v001 · Beta`)
+Live app: **https://peterkuo.github.io/blind-arrow/** (`v002 · Beta`)
 
 Public directory: https://peterkuo.github.io/webApps/
 
@@ -30,7 +30,7 @@ Public directory: https://peterkuo.github.io/webApps/
 
 ## Languages
 
-- **Beta status (`v001 · Beta`):** Complete UI and 88-prompt decks in **Traditional Chinese (`zh-TW`)** and **English (`en`)**, plus an **18-language system shell** (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `ru`, `tr`, `ar`, `hi`, `bn`, `id`, `vi`, `th`) with automatic primary-language detection and RTL support.
+- **Beta status (`v002 · Beta`):** Complete UI and 88-prompt decks in **Traditional Chinese (`zh-TW`)** and **English (`en`)**, plus an **18-language system shell** (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `ru`, `tr`, `ar`, `hi`, `bn`, `id`, `vi`, `th`) with automatic primary-language detection and RTL support.
 
 ## Development & Verification
 

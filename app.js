@@ -102,7 +102,10 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
   let revealResult = null;  // computed cluster & shield outcome
   let shieldTimer = null;
   let toastTimer = null;
+  let toastHideTimer = null;
   let flashTimer = null;
+  let skipConfirmTimer = null;
+  let skipConfirmPending = false;
   let audioCtx = null;
 
   // Active pointer drag state
@@ -153,10 +156,9 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     revealBtnCount: $('revealBtnCount'),
     nextRoundBtn: $('nextRoundBtn'),
     nextRoundText: $('nextRoundText'),
+    dockSecondaryRow: $('dockSecondaryRow'),
     undoBtn: $('undoBtn'),
     undoBtnText: $('undoBtnText'),
-    clearRoundBtn: $('clearRoundBtn'),
-    clearRoundText: $('clearRoundText'),
     replayBtn: $('replayBtn'),
     replayBtnText: $('replayBtnText'),
     shareResultBtn: $('shareResultBtn'),
@@ -251,7 +253,6 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     el.deckNameLabel.textContent = getDeckLabel(state.deck);
     el.skipPromptBtn.setAttribute('aria-label', c.nextPromptBtn);
     el.undoBtnText.textContent = c.undoBtn;
-    el.clearRoundText.textContent = c.clearRoundBtn;
     el.replayBtnText.textContent = c.replayBtn;
     el.shareResultText.textContent = c.shareResultBtn;
     el.nextRoundText.textContent = c.nextBtn;
@@ -453,9 +454,49 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
 
   function showToast(msg) {
     el.toast.textContent = msg;
-    el.toast.classList.add('is-visible');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.toast.classList.remove('is-visible'), TOAST_MS);
+    if (toastHideTimer) {
+      clearTimeout(toastHideTimer);
+      toastHideTimer = null;
+    }
+    try {
+      if (typeof el.toast.showPopover === 'function') {
+        if (el.toast.matches(':popover-open')) el.toast.hidePopover();
+        el.toast.showPopover();
+      }
+    } catch { /* Graceful fallback for browsers without popover API. */ }
+    el.toast.classList.add('is-visible');
+    toastTimer = setTimeout(() => {
+      el.toast.classList.remove('is-visible');
+      toastHideTimer = setTimeout(() => {
+        try {
+          if (typeof el.toast.hidePopover === 'function' && el.toast.matches(':popover-open')) {
+            el.toast.hidePopover();
+          }
+        } catch { /* ignore */ }
+      }, 200);
+    }, TOAST_MS);
+  }
+
+  function clearSkipConfirm() {
+    skipConfirmPending = false;
+    if (skipConfirmTimer) {
+      clearTimeout(skipConfirmTimer);
+      skipConfirmTimer = null;
+    }
+    el.skipPromptBtn.classList.remove('is-confirm');
+  }
+
+  function syncSwipeStatusHint() {
+    if (revealed) return;
+    const c = copy();
+    if (swipes.length === 0) {
+      setStatus(c.compassHintIdle);
+    } else if (swipes.length >= state.players) {
+      setStatus(c.compassHintFull, 'ok');
+    } else {
+      setStatus(`${c.compassHintRecorded} · ${swipes.length}/${state.players}`, 'ok');
+    }
   }
 
   // --- Prompt deck queue ---
@@ -567,16 +608,22 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
   }
 
-  // --- Bearing & Circular Clustering Math ---
+  // --- Bearing, Clock Readout & Circular Clustering Math ---
   // Bearing 0° = 12 o'clock (up), clockwise to 359°
   function toBearing(dx, dy) {
     const deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
     return ((Math.round(deg) % 360) + 360) % 360;
   }
 
-  function angDiff(a, b) {
-    const d = Math.abs(a - b) % 360;
-    return d > 180 ? 360 - d : d;
+  function toClockLabel(deg) {
+    const norm = ((deg % 360) + 360) % 360;
+    const halfStep = Math.round(norm / 15) % 24;
+    const hour = Math.floor(halfStep / 2) || 12;
+    const isHalf = halfStep % 2 === 1;
+    if (activeLang === 'zh-TW') {
+      return isHalf ? `${hour} 點半` : `${hour} 點鐘`;
+    }
+    return isHalf ? `${hour}:30` : `${hour} o'clock`;
   }
 
   function circularMean(degrees) {
@@ -592,29 +639,62 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
 
   function clusterArrows(entries, playerCount) {
     const halfWindow = Math.min(28, Math.max(16, (360 / playerCount) * 0.46));
-    const maxGroups = [];
-    let bestCount = 0;
+    const fullWindow = halfWindow * 2;
+    const n = entries.length;
+    if (n === 0) {
+      return {
+        total: 0,
+        bestCount: 0,
+        halfWindow,
+        isTie: false,
+        tieCount: 0,
+        groups: [],
+        target: { center: 0, members: [], halfWindow },
+        ricochet: false,
+        bounceCenter: 180,
+        bouncedPhase: false
+      };
+    }
 
-    // Evaluate a window centered on every arrow angle to find densest directional clusters.
+    // Two-pointer circular sweep over sorted angles to catch boundary consensus (e.g. 0° & 35°).
+    const sorted = entries.map((e, idx) => ({ idx, deg: e.deg })).sort((a, b) => a.deg - b.deg);
+    const doubled = sorted.concat(sorted.map(item => ({ idx: item.idx, deg: item.deg + 360 })));
+
+    let bestCount = 0;
+    const candidates = [];
     const seen = new Set();
-    for (let i = 0; i < entries.length; i++) {
-      const members = [];
-      for (let j = 0; j < entries.length; j++) {
-        if (angDiff(entries[i].deg, entries[j].deg) <= halfWindow) members.push(j);
+    let right = 0;
+
+    for (let left = 0; left < n; left++) {
+      if (right < left) right = left;
+      while (right - left < n && doubled[right].deg - doubled[left].deg <= fullWindow + 1e-6) {
+        right++;
       }
+      const count = right - left;
+      if (count < bestCount) continue;
+      const slice = doubled.slice(left, right);
+      const members = slice.map(x => x.idx).sort((a, b) => a - b);
       const sig = members.join(',');
       if (seen.has(sig)) continue;
       seen.add(sig);
+
+      const span = slice[slice.length - 1].deg - slice[0].deg;
       const center = circularMean(members.map(idx => entries[idx].deg));
-      if (members.length > bestCount) {
-        bestCount = members.length;
-        maxGroups.length = 0;
-        maxGroups.push({ center, members, halfWindow });
-      } else if (members.length === bestCount) {
-        // Avoid near-duplicate tied cluster overlapping heavily with an existing one
-        if (maxGroups.every(g => angDiff(g.center, center) > halfWindow * 1.15)) {
-          maxGroups.push({ center, members, halfWindow });
-        }
+      if (count > bestCount) {
+        bestCount = count;
+        candidates.length = 0;
+      }
+      candidates.push({ center, members, halfWindow, span });
+    }
+
+    // Keep disjoint tied clusters; if two max windows share members, prefer the tighter span.
+    candidates.sort((a, b) => a.span - b.span);
+    const maxGroups = [];
+    for (const cand of candidates) {
+      const candSet = new Set(cand.members);
+      const overlaps = maxGroups.some(g => g.members.some(m => candSet.has(m)));
+      if (!overlaps) {
+        maxGroups.push({ center: cand.center, members: cand.members, halfWindow: cand.halfWindow });
       }
     }
 
@@ -667,10 +747,22 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
   function onPointerDown(event) {
     if (revealed || draggingPointerId !== null) return;
     if (event.button && event.button !== 0) return;
+    if (swipes.length >= state.players) {
+      flashHub();
+      playTone('cancel');
+      setStatus(copy().compassHintFull, 'ok');
+      return;
+    }
     const p = clientToSvg(event.clientX, event.clientY);
     const distFromHub = Math.hypot(p.x - 200, p.y - 200);
-    if (distFromHub > HUB_GRAB_RADIUS) return;
+    if (distFromHub > HUB_GRAB_RADIUS) {
+      flashHub();
+      playTone('cancel');
+      setStatus(copy().compassHintCenterOnly, 'warn');
+      return;
+    }
 
+    clearSkipConfirm();
     draggingPointerId = event.pointerId;
     dragStart = p;
     dragCurrent = p;
@@ -726,6 +818,10 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     } catch { /* ignore */ }
 
     if (revealed) return;
+    if (swipes.length >= state.players) {
+      setStatus(copy().compassHintFull, 'ok');
+      return;
+    }
     if (dist < MIN_SWIPE_DIST) {
       playTone('cancel');
       setStatus(copy().compassHintShort, 'warn');
@@ -740,12 +836,7 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     playTone('tick');
     vibrate(18);
     renderControls();
-
-    if (swipes.length >= state.players) {
-      setStatus(copy().compassHintFull, 'ok');
-    } else {
-      setStatus(`${copy().compassHintRecorded} · ${swipes.length}/${state.players}`, 'ok');
-    }
+    syncSwipeStatusHint();
   }
 
   function onPointerCancel(event) {
@@ -759,6 +850,7 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
 
   // --- Reveal & Mirror Shield Ricochet ---
   function resetRoundVisuals() {
+    clearSkipConfirm();
     if (shieldTimer) {
       clearTimeout(shieldTimer);
       shieldTimer = null;
@@ -777,22 +869,47 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     setStatus(copy().compassHintIdle);
   }
 
+  function appendSectorBadge(centerDeg, count, isBounced) {
+    const lblRad = (centerDeg - 90) * (Math.PI / 180);
+    const bx = 200 + Math.cos(lblRad) * 155;
+    const by = 200 + Math.sin(lblRad) * 155;
+    const badgeLabel = `${count} ${copy().arrowCountUnit}`;
+    const pillW = Math.max(46, badgeLabel.length * 8.5 + 14);
+    const badgeRect = svgEl('rect', {
+      x: (bx - pillW / 2).toFixed(1),
+      y: (by - 11).toFixed(1),
+      width: pillW.toFixed(1),
+      height: '22',
+      rx: '11',
+      class: isBounced ? 'sector-badge-bg is-bounced' : 'sector-badge-bg'
+    });
+    const badge = svgEl('text', {
+      x: bx.toFixed(1),
+      y: by.toFixed(1),
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+      class: 'sector-badge'
+    });
+    badge.textContent = badgeLabel;
+    el.sectorLayer.append(badgeRect, badge);
+  }
+
   function drawArrows(res, bouncedPhase) {
     el.sectorLayer.replaceChildren();
-    el.arrowsLayer.replaceChildren();
     el.shieldLayer.replaceChildren();
 
     const targetMembers = new Set(res.target.members);
     const activeWedgeDeg = bouncedPhase ? res.bounceCenter : res.target.center;
 
-    // Render highlighted sector wedge(s)
-    if (!bouncedPhase && res.isTie) {
+    // Render highlighted sector wedge(s) + count badges
+    if (!bouncedPhase && res.isTie && !res.ricochet) {
       for (const g of res.groups) {
         const w = svgEl('path', {
           d: sectorPath(200, 200, 50, 162, g.center, g.halfWindow),
           class: 'sector-wedge'
         });
         el.sectorLayer.appendChild(w);
+        appendSectorBadge(g.center, res.bestCount, false);
       }
     } else {
       const w = svgEl('path', {
@@ -800,58 +917,62 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
         class: bouncedPhase ? 'sector-wedge is-bounced' : 'sector-wedge'
       });
       el.sectorLayer.appendChild(w);
-      // Crisp pill badge placed cleanly between arrow tips and outer dial label
-      const lblRad = (activeWedgeDeg - 90) * (Math.PI / 180);
-      const bx = 200 + Math.cos(lblRad) * 155;
-      const by = 200 + Math.sin(lblRad) * 155;
-      const badgeLabel = `${res.bestCount} ${copy().arrowCountUnit}`;
-      const pillW = Math.max(46, badgeLabel.length * 8.5 + 14);
-      const badgeRect = svgEl('rect', {
-        x: (bx - pillW / 2).toFixed(1),
-        y: (by - 11).toFixed(1),
-        width: pillW.toFixed(1),
-        height: '22',
-        rx: '11',
-        class: bouncedPhase ? 'sector-badge-bg is-bounced' : 'sector-badge-bg'
-      });
-      const badge = svgEl('text', {
-        x: bx.toFixed(1),
-        y: by.toFixed(1),
-        'text-anchor': 'middle',
-        'dominant-baseline': 'central',
-        class: 'sector-badge'
-      });
-      badge.textContent = badgeLabel;
-      el.sectorLayer.append(badgeRect, badge);
+      appendSectorBadge(activeWedgeDeg, res.bestCount, bouncedPhase);
     }
 
-    // Fan overlapping identical angles slightly so every arrow stays readable
-    swipes.forEach((s, idx) => {
-      const isHot = targetMembers.has(idx);
-      const baseDeg = bouncedPhase && isHot ? (s.deg + 180) % 360 : s.deg;
-      const jitter = ((idx % 5) - 2) * 1.6;
-      const rad = (baseDeg + jitter - 90) * (Math.PI / 180);
-      const x1 = 200 + Math.cos(rad) * ARROW_BASE_R;
-      const y1 = 200 + Math.sin(rad) * ARROW_BASE_R;
-      const tipR = isHot ? ARROW_TIP_R : ARROW_TIP_R - 14;
-      const x2 = 200 + Math.cos(rad) * tipR;
-      const y2 = 200 + Math.sin(rad) * tipR;
+    if (!bouncedPhase) {
+      // Initial synchronized launch of every arrow
+      el.arrowsLayer.replaceChildren();
+      swipes.forEach((s, idx) => {
+        const isHot = targetMembers.has(idx);
+        const jitter = ((idx % 5) - 2) * 1.6;
+        const rad = (s.deg + jitter - 90) * (Math.PI / 180);
+        const x1 = 200 + Math.cos(rad) * ARROW_BASE_R;
+        const y1 = 200 + Math.sin(rad) * ARROW_BASE_R;
+        const tipR = isHot ? ARROW_TIP_R : ARROW_TIP_R - 14;
+        const x2 = 200 + Math.cos(rad) * tipR;
+        const y2 = 200 + Math.sin(rad) * tipR;
 
-      const line = svgEl('line', {
-        x1: x1.toFixed(1),
-        y1: y1.toFixed(1),
-        x2: x2.toFixed(1),
-        y2: y2.toFixed(1),
-        class: `arrow-line arrow-animate ${isHot ? (bouncedPhase ? 'ricochet' : 'hot') : 'neutral'}`,
-        'marker-end': isHot
-          ? (bouncedPhase ? 'url(#arrowHeadBrass)' : 'url(#arrowHeadHot)')
-          : 'url(#arrowHeadMain)'
+        const line = svgEl('line', {
+          'data-idx': idx,
+          x1: x1.toFixed(1),
+          y1: y1.toFixed(1),
+          x2: x2.toFixed(1),
+          y2: y2.toFixed(1),
+          class: `arrow-line arrow-animate ${isHot ? 'hot' : 'neutral'}`,
+          'marker-end': isHot ? 'url(#arrowHeadHot)' : 'url(#arrowHeadMain)'
+        });
+        el.arrowsLayer.appendChild(line);
       });
-      el.arrowsLayer.appendChild(line);
-    });
+    } else {
+      // Physical ricochet: leave neutral arrows untouched; bounce ONLY hot arrows off the shield!
+      for (const idx of res.target.members) {
+        const s = swipes[idx];
+        if (!s) continue;
+        const oldLine = el.arrowsLayer.querySelector(`line[data-idx="${idx}"]`);
+        const jitter = ((idx % 5) - 2) * 1.6;
+        const origRad = (s.deg + jitter - 90) * (Math.PI / 180);
+        const oppRad = (s.deg + 180 + jitter - 90) * (Math.PI / 180);
+        // Start from the brass shield impact point and pierce back through the hub to the opposite seat
+        const x1 = 200 + Math.cos(origRad) * 144;
+        const y1 = 200 + Math.sin(origRad) * 144;
+        const x2 = 200 + Math.cos(oppRad) * ARROW_TIP_R;
+        const y2 = 200 + Math.sin(oppRad) * ARROW_TIP_R;
 
-    // Draw Mirror Shield arc at the original target bearing during ricochet
-    if (bouncedPhase) {
+        const bouncedLine = svgEl('line', {
+          'data-idx': idx,
+          x1: x1.toFixed(1),
+          y1: y1.toFixed(1),
+          x2: x2.toFixed(1),
+          y2: y2.toFixed(1),
+          class: 'arrow-line arrow-ricochet ricochet',
+          'marker-end': 'url(#arrowHeadBrass)'
+        });
+        if (oldLine) oldLine.replaceWith(bouncedLine);
+        else el.arrowsLayer.appendChild(bouncedLine);
+      }
+
+      // Draw Mirror Shield arc at the original target bearing during ricochet
       const shieldInner = svgEl('path', {
         d: arcPath(200, 200, 152, res.target.center, res.target.halfWindow + 6),
         class: 'shield-arc shield-animate'
@@ -870,22 +991,27 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     el.revealBanner.hidden = false;
     el.revealBanner.classList.toggle('is-ricochet', res.bouncedPhase);
 
+    const targetClock = toClockLabel(res.target.center);
+    const bounceClock = toClockLabel(res.bounceCenter);
+
     if (res.bouncedPhase) {
       el.revealBadge.textContent = c.shieldTriggered;
-      el.revealMetric.textContent = `${res.target.center}° → ${res.bounceCenter}°`;
-      el.revealDetail.textContent = c.shieldDetail(res.target.center, res.bestCount, res.bounceCenter);
+      el.revealMetric.textContent = `${targetClock} → ${bounceClock}`;
+      el.revealDetail.textContent = c.shieldDetail(targetClock, res.bestCount, bounceClock);
     } else if (res.ricochet) {
       el.revealBadge.textContent = c.shieldPending;
-      el.revealMetric.textContent = `${res.target.center}° · ${res.bestCount}/${res.total}`;
-      el.revealDetail.textContent = c.focusDetail(res.target.center, res.bestCount, res.total);
+      el.revealMetric.textContent = `${targetClock} · ${res.bestCount}/${res.total}`;
+      el.revealDetail.textContent = c.focusDetail(targetClock, res.target.center, res.bestCount, res.total);
     } else if (res.isTie) {
+      const sep = activeLang === 'zh-TW' ? '、' : ' & ';
+      const tieClocks = res.groups.map(g => toClockLabel(g.center)).join(sep);
       el.revealBadge.textContent = c.focusTie;
-      el.revealMetric.textContent = `${res.bestCount}/${res.total}`;
-      el.revealDetail.textContent = c.focusTieDetail(res.bestCount, res.total, res.tieCount);
+      el.revealMetric.textContent = `${res.bestCount}/${res.total} ${c.arrowCountUnit}`;
+      el.revealDetail.textContent = c.focusTieDetail(tieClocks, res.bestCount, res.total);
     } else {
       el.revealBadge.textContent = c.focusTitle;
-      el.revealMetric.textContent = `${res.target.center}° · ${res.bestCount}/${res.total}`;
-      el.revealDetail.textContent = c.focusDetail(res.target.center, res.bestCount, res.total);
+      el.revealMetric.textContent = `${targetClock} · ${res.bestCount}/${res.total}`;
+      el.revealDetail.textContent = c.focusDetail(targetClock, res.target.center, res.bestCount, res.total);
     }
   }
 
@@ -895,6 +1021,7 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
       showToast(copy().toastNeed2);
       return;
     }
+    clearSkipConfirm();
     revealed = true;
     currentScreen = 'reveal';
     el.compassSvg.classList.add('is-locked');
@@ -929,18 +1056,18 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
       el.revealBtn.hidden = true;
       el.nextRoundBtn.hidden = false;
       el.undoBtn.hidden = true;
-      el.clearRoundBtn.hidden = true;
       el.replayBtn.hidden = false;
       el.shareResultBtn.hidden = false;
+      el.dockSecondaryRow.hidden = false;
     } else {
       el.revealBtn.hidden = false;
       el.nextRoundBtn.hidden = true;
       el.revealBtn.disabled = count < 2;
       el.revealBtnText.textContent = count >= 2 && count < state.players ? c.revealEarly : c.revealBtn;
       el.undoBtn.hidden = count === 0;
-      el.clearRoundBtn.hidden = count < 2;
       el.replayBtn.hidden = true;
       el.shareResultBtn.hidden = true;
+      el.dockSecondaryRow.hidden = count === 0;
     }
   }
 
@@ -991,27 +1118,47 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
   function applyDeckDialog() {
     const selectedSeatBtn = el.seatGrid.querySelector('[aria-pressed="true"]');
     const selectedDeckBtn = el.deckGrid.querySelector('[aria-pressed="true"]');
-    const newPlayers = selectedSeatBtn ? Number(selectedSeatBtn.dataset.seats) : state.players;
+    const prevPlayers = state.players;
+    const prevDeck = state.deck;
+    const prevCustomJoined = state.customPrompts.join('\n');
+    const newPlayers = Math.max(3, Math.min(10, (selectedSeatBtn ? Number(selectedSeatBtn.dataset.seats) : state.players) || 5));
     let newDeck = selectedDeckBtn ? selectedDeckBtn.dataset.deck : state.deck;
     const customLines = el.customPromptsInput.value
       .split(/\r?\n/)
       .map(s => s.trim())
       .filter(Boolean)
       .slice(0, 100);
+    const customChanged = customLines.join('\n') !== prevCustomJoined;
 
-    state.players = Math.max(3, Math.min(10, newPlayers || 5));
-    state.customPrompts = customLines;
+    let emptyWarned = false;
     if (newDeck === 'custom' && customLines.length === 0) {
-      newDeck = state.deck === 'custom' ? 'dinner' : state.deck;
-      showToast(copy().customEmptyWarn);
-    } else {
-      showToast(copy().toastDeckApplied);
+      newDeck = prevDeck === 'custom' ? 'dinner' : prevDeck;
+      emptyWarned = true;
     }
 
-    const deckChanged = newDeck !== state.deck || newDeck === 'custom';
+    const deckChanged = newDeck !== prevDeck || (newDeck === 'custom' && customChanged);
+
+    // Prevent shrinking seats below current swipes when staying in the same round
+    if (!deckChanged && !revealed && newPlayers < swipes.length) {
+      showToast(copy().toastSeatsMinBlocked(swipes.length));
+      playTone('cancel');
+      return;
+    }
+
+    state.players = newPlayers;
+    state.customPrompts = customLines;
     state.deck = newDeck;
     persistState();
     buildSeatPips();
+
+    if (emptyWarned) {
+      showToast(copy().customEmptyWarn);
+    } else if (deckChanged) {
+      showToast(copy().toastDeckApplied);
+    } else if (newPlayers !== prevPlayers) {
+      showToast(copy().toastPlayersUpdated(state.players));
+    }
+
     if (deckChanged) {
       roundNumber = 1;
       refillDeckQueue();
@@ -1019,6 +1166,7 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     } else {
       renderPrompt();
       renderControls();
+      syncSwipeStatusHint();
     }
     el.customSavedCount.textContent = copy().customSavedCount(state.customPrompts.length);
     el.deckDialog.close();
@@ -1027,11 +1175,17 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
   function adjustSeats(delta) {
     const next = Math.max(3, Math.min(10, state.players + delta));
     if (next === state.players) return;
+    if (!revealed && next < swipes.length) {
+      showToast(copy().toastSeatsMinBlocked(swipes.length));
+      playTone('cancel');
+      return;
+    }
     state.players = next;
     persistState();
     buildSeatPips();
     renderPrompt();
     renderControls();
+    syncSwipeStatusHint();
   }
 
   // --- Share helpers with safe fallbacks ---
@@ -1083,8 +1237,34 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     el.seatsValueBtn.onclick = openDeckDialog;
     el.openDeckBtn.onclick = openDeckDialog;
     el.applyDeckBtn.onclick = applyDeckDialog;
+    el.customPromptsInput.addEventListener('input', () => {
+      const lines = el.customPromptsInput.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      el.customSavedCount.textContent = copy().customSavedCount(lines.length);
+      if (lines.length > 0) {
+        for (const node of el.deckGrid.querySelectorAll('.choice-btn')) {
+          node.setAttribute('aria-pressed', String(node.dataset.deck === 'custom'));
+        }
+      }
+    });
 
-    el.skipPromptBtn.onclick = () => drawNextPrompt(true);
+    el.skipPromptBtn.onclick = () => {
+      if (!revealed && swipes.length > 0) {
+        if (!skipConfirmPending) {
+          skipConfirmPending = true;
+          el.skipPromptBtn.classList.add('is-confirm');
+          playTone('cancel');
+          showToast(copy().toastSkipConfirm(swipes.length));
+          if (skipConfirmTimer) clearTimeout(skipConfirmTimer);
+          skipConfirmTimer = setTimeout(clearSkipConfirm, 3000);
+          return;
+        }
+        clearSkipConfirm();
+      }
+      drawNextPrompt(true);
+    };
     el.revealBtn.onclick = revealRound;
     el.nextRoundBtn.onclick = () => drawNextPrompt(true);
     el.replayBtn.onclick = () => {
@@ -1093,24 +1273,25 @@ var currentScreen = 'setup'; // 'setup' | 'play' | 'reveal'
     };
     el.undoBtn.onclick = () => {
       if (revealed || swipes.length === 0) return;
+      clearSkipConfirm();
       swipes.pop();
       currentScreen = swipes.length ? 'play' : 'setup';
       playTone('cancel');
       renderControls();
       setStatus(copy().toastUndone);
     };
-    el.clearRoundBtn.onclick = () => {
-      resetRoundVisuals();
-      renderControls();
-      showToast(copy().toastReset);
-    };
 
     el.shareBtn.onclick = () => { doShare(''); };
     el.shareResultBtn.onclick = () => {
       if (!revealResult || !currentPrompt) return;
       const pText = activeLang === 'zh-TW' ? currentPrompt['zh-TW'] : currentPrompt.en;
-      const bearing = revealResult.bouncedPhase ? revealResult.bounceCenter : revealResult.target.center;
-      const msg = copy().shareResultText(pText, bearing, revealResult.bestCount, revealResult.total, revealResult.bouncedPhase);
+      const origClock = toClockLabel(revealResult.target.center);
+      const finalClock = toClockLabel(revealResult.bouncedPhase ? revealResult.bounceCenter : revealResult.target.center);
+      const sep = activeLang === 'zh-TW' ? '、' : ' & ';
+      const tieClocks = !revealResult.bouncedPhase && revealResult.isTie
+        ? revealResult.groups.map(g => toClockLabel(g.center)).join(sep)
+        : '';
+      const msg = copy().shareResultText(pText, finalClock, revealResult.bestCount, revealResult.total, revealResult.bouncedPhase, origClock, tieClocks);
       doShare(msg);
     };
     el.shareFallbackClose.onclick = () => { el.shareFallbackBar.hidden = true; };
